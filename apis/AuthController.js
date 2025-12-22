@@ -3,7 +3,7 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 
 const pool = Connection();
-const SECRET_KEY = 'segredo_super_secreto'; // ⚠️ depois muda isso para variável de ambiente
+const SECRET_KEY = 'segredo_super_secreto'; // depois muda isso para variável de ambiente
 
 // LOGIN
 export async function login(req) {
@@ -41,6 +41,15 @@ export async function login(req) {
         id_usuario: usuario.id_usuario,
         nome_completo: usuario.nome_completo,
         email: usuario.email,
+        telefone: usuario.telefone,
+        senha_hash: usuario.senha_hash,
+        id_perfil: usuario.id_perfil,
+        status_usuario: usuario.status_usuario,
+        path_img: usuario.path_img,
+        descricao: usuario.descricao,
+        criado_em: usuario.criado_em,
+        atualizado_em: usuario.atualizado_em,
+        ultimo_login: usuario.ultimo_login,
       },
     };
   } catch (erro) {

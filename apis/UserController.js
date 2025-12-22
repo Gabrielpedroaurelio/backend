@@ -1,51 +1,55 @@
-import Connection from '../config/connection.js'
-const pool = Connection()
+import Connection from '../config/connection.js';
+import bcrypt from 'bcrypt';
+const pool = Connection();
 
 // Criar um novo usuário
 export async function createUsuario(req) {
-  let retorno = "sem retorno"
+  let retorno = "sem retorno";
   try {
-    const { nome_completo, email, telefone, senha_hash } = req.body;
-    const result = await pool.query(
-      `INSERT INTO usuario (nome_completo, email, telefone, senha_hash)
-      VALUES ($1,$2,$3,$4)
-      RETURNING *`,
-      [nome_completo, email, telefone, senha_hash]
-    );
+    const { nome_completo, email, telefone, senha_hash, id_perfil,path_img } = req.body;
 
+    // Garante que a senha seja armazenada de forma segura
+    const senhaCriptografada = await bcrypt.hash(senha_hash, 10);
+
+    const result = await pool.query(
+      `INSERT INTO usuario (nome_completo, email, telefone, senha_hash, id_perfil, status_usuario,path_img)
+      VALUES ($1,$2,$3,$4,$5,$6,$7)
+      RETURNING *`,
+      [nome_completo, email, telefone, senhaCriptografada, id_perfil, "Activo",path_img]
+    );
+ 
     retorno = {
+      body_re: req.body,
       sucesso: true,
       usuario: result.rows[0],
       msm: "Conta Criada com Sucesso!"
-    }
+    };
   } catch (erro) {
     retorno = { sucesso: false, erro: erro.message };
   }
-  return retorno
+  return retorno;
 }
 
 // Listar todos os usuários
 export async function getUsuarios(req, res) {
-let retorno=null
+  let retorno = null;
   try {
     const result = await pool.query(
       'select *from usuario;'
     );
- retorno = {
+    retorno = {
       sucesso: true,
       usuario: result.rows,
       msm: "Usuarios Listados"
-    }
-    return retorno
+    };
+    return retorno;
 
   } catch (erro) {
 
     return {
-      erro_type:erro,
-
-      msm:"Erro ao listar"
-
-    }
+      erro_type: erro,
+      msm: "Erro ao listar"
+    };
   }
 }
 
@@ -75,16 +79,16 @@ export async function updateUsuario(req) {
         path_img=$7,
         descricao=$8,
         atualizado_em=NOW()
-       WHERE id_usuario=$9
-       RETURNING *`,
+        WHERE id_usuario=$9
+        RETURNING *`,
       [nome_completo, email, telefone, senha_hash, id_perfil, status_usuario, path_img, descricao, id_usuario]
     );
 
-    if (result.rowCount === 0)return {status:502, sucesso: false, mensagem: "Usuário não encontrado" };
+    if (result.rowCount === 0) return { status: 502, sucesso: false, mensagem: "Usuário não encontrado" };
 
-    return { sucesso: true,status:200, usuario: result.rows[0] };
+    return { sucesso: true, status: 200, usuario: result.rows[0] };
   } catch (erro) {
-    res.status(500).json({ sucesso: false, erro: erro.message });
+    return { sucesso: false, status: 500, erro: erro.message };
   }
 }
 

@@ -4,16 +4,11 @@ WITH OWNER = postgres ENCODING = 'utf8'
     TABLESPACE = pg_default
     CONNECTION LIMIT = -1;
 
--- ------------------------------------------------------------
--- TIPOS ENUM
--- ------------------------------------------------------------
 
 -- Definição do tipo ENUM para status do usuário
 CREATE TYPE status_usuario_type AS ENUM ('Activo', 'Inativo', 'Banido');
 
--- ------------------------------------------------------------
--- TABELAS DE USUÁRIOS E PERFIS
--- ------------------------------------------------------------
+
 
 -- Tabela de perfis de usuários
 CREATE TABLE perfil (
@@ -74,7 +69,7 @@ CREATE TABLE sinal (
     id_categoria INT REFERENCES categoria(id_categoria) ON DELETE CASCADE, -- Relacionamento com a categoria
     video_url TEXT NOT NULL,             -- URL do vídeo do sinal
     thumb_url TEXT,                      -- URL da thumbnail do sinal
-    id_instituicao int REFERENCES intituicao(id_instituicao),                 -- Fonte do sinal (ex: "Instituto XYZ")
+    id_instituicao int REFERENCES instituicao(id_instituicao),                 -- Fonte do sinal (ex: "Instituto XYZ")
     --tags TEXT[],                         -- Tags associadas ao sinal para facilitar a busca
     url_modelo_3d TEXT,                  -- URL do modelo 3D do sinal (caso tenha)
     url_animacao TEXT[],                 -- URLs das animações associadas ao sinal (caso tenha)
@@ -117,10 +112,7 @@ CREATE TABLE sinal_avatar (
     id_avatar INT REFERENCES avatar_3d(id_avatar) ON DELETE CASCADE, -- Relacionamento com o avatar 3D
     PRIMARY KEY (id_sinal, id_avatar)  -- Chave primária composta para o relacionamento
 );
-
--- ------------------------------------------------------------
--- TABELAS DE HISTÓRICO E FEEDBACK
--- ------------------------------------------------------------
+ 
 
 -- Tabela de histórico de ações dos usuários (ex: tradução realizada, sinal visualizado)
 CREATE TABLE historico (
@@ -191,3 +183,8 @@ SELECT categoria, COUNT(id_sinal) AS qtd_sinais
 FROM categoria
  JOIN sinal ON categoria.id_categoria = sinal.id_categoria
 GROUP BY categoria;
+
+create or replace view vw_empresas as 
+select id_instituicao as codigo_instituicao,
+nome_instituicao , localizacao,
+path_logo, telefone from instituicao order by nome_instituicao;

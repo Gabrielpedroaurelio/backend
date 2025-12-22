@@ -1,92 +1,266 @@
 // servidor.js
 import express from "express";
 import dotenv from "dotenv";
-import bodyParser from "body-parser"
-import cors from 'cors'
-import { createUsuario, getUsuarios } from './apis/UserController.js'
-dotenv.config(); // carrega as variáveis do arquivo .env
-const host = "127.7.6.4"// ip do servidor
-const PORTA = process.env.PORT || 3000; // acessa variável do .env
-const servidor = express();// servidor express
-// Middleware para garantir que o servidor aceite as requisilões
+import cors from "cors";
+import { createUsuario, getUsuarios, updateUsuario } from './apis/UserController.js';
+import { getPerfil } from "./apis/PerfilController.js";
+import uploadFile from './utils/uploadFile.js';
+import { login as loginController, logout as logoutController } from "./apis/AuthController.js";
+import jwt from "jsonwebtoken";
+import { createCategoria, getCategorias, updateCategoria, deleteCategoria } from "./apis/CategoryController.js";
+import { createSinal, getSinais, updateSinal } from "./apis/SignalController.js";
+import { getHistorico as getHistoricoAcao } from "./apis/HistoryController.js";
+import { getHistorico as getHistoricoLogin } from "./apis/HistoryLoginController.js";
+import { createInstituicao, getInstituicoes, updateInstituicao } from "./apis/EnterpriseController.js";
+import { createPermissao, getPermissoes, updatePermissao, deletePermissao } from "./apis/permissaocontroller.js";
+import { createPermissaoUsuario, getPermissoesUsuarios, updatePermissaoUsuario, deletePermissaoUsuario } from "./apis/permissaousercontroller.js";
+dotenv.config(); // carrega as variáveis do .env
+
+const host = "127.7.6.4"; // IP do servidor
+const PORTA = process.env.PORT || 3400;
+
+const servidor = express();
+
+// Middleware para aceitar requisições
 servidor.use(cors({
-    origin: "http://localhost:5173",// dominio configurado para receber dados
+    origin: "http://localhost:5173", // domínio do frontend
     methods: ["GET", "POST", "PUT", "DELETE"],
-    credentials: true
-}))
+    credentials: true,
+    allowedHeaders: ["Content-Type", "Authorization"]
+}));
+
 servidor.use(express.json()); // permite receber JSON no corpo das requisições
-// Rota: Usuário
-servidor.route("/user")
-    .get((req, res) => {
-        let usuarios = null
-        getUsuarios()
-            .then(resposta => {
-                res.json({ mensagem: "Listar os usuários", user: resposta });
-                
-            })
-            .catch(err => console.error(err))
 
-        
+// ===================== AUTENTICAÇÃO =====================
+const SECRET_KEY = process.env.JWT_SECRET || "segredo_super_secreto";
 
+// Middleware para verificar token JWT nas rotas protegidas
+function verificarToken(req, res, next) {
+    const authHeader = req.headers["authorization"];
 
-    })
-    .post((req, res) => {
-        //res.json(createUsuario(req,res));
-        const retorno = createUsuario(req)
-        res.json({ mensagem: "Empresa criada", dados: "Dados Enviados:" + req.body, "dados Retornados": retorno });
-    })
-    .put((req, res) => {
-        res.json({ mensagem: "Usuário atualizado", dados: req.body });
-    })
-    .delete((req, res) => {
-        res.json({ mensagem: "Usuário deletado" });
-    });
+    if (!authHeader) {
+        return res.status(401).json({ sucesso: false, mensagem: "Token não fornecido" });
+    }
 
-//Rota: Empresa
-servidor.route("/enterprise")
-    .get((req, res) => {
-        res.json({ mensagem: "Listar todas as empresas" });
-    })
-    .post((req, res) => {
-        res.json({ mensagem: "Empresa criada", dados: req.body });
-    })
-    .put((req, res) => {
-        res.json({ mensagem: "Empresa atualizada", dados: req.body });
-    })
-    .delete((req, res) => {
-        res.json({ mensagem: "Empresa deletada" });
-    });
+    const [, token] = authHeader.split(" ");
 
-//Rota: Histórico
-servidor.route("/history")
-    .get((req, res) => {
-        res.json({ mensagem: "Listar histórico de ações" });
-    })
-    .post((req, res) => {
-        res.json({ mensagem: "Novo histórico registrado", dados: req.body });
-    });
+    if (!token) {
+        return res.status(401).json({ sucesso: false, mensagem: "Token inválido" });
+    }
 
-// Sinais
-servidor.route("/signals")
-    .get((req, res) => {
-        res.json({ mensagem: "Listar sinais" });
-    })
-    .post((req, res) => {
-        res.json({ mensagem: "Sinal criado", dados: req.body });
-    })
-    .put((req, res) => {
-        res.json({ mensagem: "Sinal atualizado", dados: req.body });
-    })
-    .delete((req, res) => {
-        res.json({ mensagem: "Sinal deletado" });
-    });
+    try {
+        const decoded = jwt.verify(token, SECRET_KEY);
+        req.usuario = decoded;
+        next();
+    } catch (erro) {
+        return res.status(401).json({ sucesso: false, mensagem: "Token expirado ou inválido" });
+    }
+} 
 
-
-servidor.listen(PORTA, host, (erro) => {
-    if (erro) console.log(erro);
-
-    console.log(`Servidor LIGA rodando http://${host}:${PORTA}`);
+// Rota de login
+servidor.post("/auth/login" , async (req, res) => {
+    try {
+        const resultado = await loginController(req);
+        if (!resultado.sucesso) {
+            return res.status(401).json(resultado);
+        }
+        return res.json(resultado);
+    } catch (erro) {
+        console.error(erro);
+        return res.status(500).json({ sucesso: false, erro: erro.message });
+    }
 });
 
+// Rota de logout (apenas simbólica, já que o JWT é stateless)
+servidor.post("/auth/logout", async (req, res) => {
+    try {
+        const resultado = await logoutController();
+        return res.json(resultado);
+    } catch (erro) {
+        console.error(erro);
+        return res.status(500).json({ sucesso: false, erro: erro.message });
+    }
+});
 
+// =====================  PERFIL =====================
 
+// Rota POST de upload
+// FUNCAO PARA UPLOAD DE ARQUIVOS IMAGENS 
+
+servidor.post("/upload", async (req, res) => {
+    try {
+        // Chama a função genérica de upload
+        const resultado = await uploadFile(req, "file", "../site/src/assets/uploads/images/");
+        res.json(resultado); // retorna {sucesso, filename, path} para o frontend
+    } catch (erro) {
+        res.status(500).json({ sucesso: false, erro: erro.message });
+    }
+});
+
+// ===================== PERFIL =====================
+// rotas protegidas por autenticação
+servidor.route("/perfil")
+    //.all(verificarToken)
+    .get(async (req, res) => {
+        try {
+            const perfis = await getPerfil();
+            res.json({ mensagem: "Listar os perfis", datas:perfis,sucesso:true });
+        } catch (err) {
+            console.error(err);
+            res.status(500).json({ sucesso: false, erro: err.message });
+        }
+    })
+// ===================== USUÁRIO =====================
+servidor.route("/user")
+    //.all(verificarToken)
+    .get(async (req, res) => {
+        try {
+            const usuarios = await getUsuarios();
+            res.json({ mensagem: "Listar os usuários", user: usuarios });
+        } catch (err) {
+            console.error(err);
+            res.status(500).json({ sucesso: false, erro: err.message });
+        }
+    })
+    .post(async (req, res) => {
+        try {
+            const retorno = await createUsuario(req);
+            res.json({
+                mensagem: "Usuário criado com sucesso",
+                dadosEnviados: req.body,
+                dadosRetornados: retorno
+            });
+        } catch (erro) {
+            res.status(500).json({ sucesso: false, erro: erro.message });
+        }
+    });
+
+// Atualização de usuário (por id)
+servidor.put("/user/:id_usuario", /*verificarToken*/ async (req, res) => {
+    try {
+        const resultado = await updateUsuario(req);
+        if (!resultado.sucesso) {
+            return res.status(resultado.status || 400).json(resultado);
+        }
+        return res.json(resultado);
+    } catch (erro) {
+        console.error(erro);
+        return res.status(500).json({ sucesso: false, erro: erro.message });
+    }
+});
+
+// Exclusão de usuário (mantida simbólica, conforme comentário no controller)
+servidor.delete("/user/:id_usuario", /*verificarToken,*/ async (req, res) => {
+    try {
+        return res.status(405).json({ sucesso: false, mensagem: "Remoção de usuário não permitida" });
+        } catch (erro) {
+        return res.status(500).json({ sucesso: false, erro: erro.message });
+        }
+    });
+
+// ===================== EMPRESA (INSTITUIÇÃO) =====================
+servidor.route("/enterprise")
+    //.all(verificarToken)
+    .get(async (req, res) => {
+        const resultado = await getInstituicoes();
+        return res.status(resultado.status || 200).json(resultado);
+    })
+    .post(async (req, res) => {
+        const resultado = await createInstituicao(req);
+        return res.status(resultado.status || 201).json(resultado);
+    });
+
+servidor.put("/enterprise/:id_instituicao", verificarToken, async (req, res) => {
+    const resultado = await updateInstituicao(req);
+    return res.status(resultado.status || 200).json(resultado);
+});
+
+// ===================== HISTÓRICO (Ações) =====================
+servidor.get("/history/actions", /*verificarToken,*/ async (req, res) => {
+    try {
+        const resultado = await getHistoricoAcao(req, res);
+        return res.status(resultado.status || 200).json(resultado);
+    } catch (erro) {
+        console.error(erro);
+        return res.status(500).json({ sucesso: false, erro: erro.message });
+    }
+});
+
+// ===================== HISTÓRICO (Logins) =====================
+servidor.get("/history/logins", /*verificarToken,*/ async (req, res) => {
+    try {
+        const resultado = await getHistoricoLogin(req, res);
+        return res.status(resultado.status || 200).json(resultado);
+    } catch (erro) {
+        console.error(erro);
+        return res.status(500).json({ sucesso: false, erro: erro.message });
+    }
+});
+
+// ===================== CATEGORIAS =====================
+servidor.route("/categories")
+    //.all(verificarToken)
+    .get(async (req, res) => {
+        const resultado = await getCategorias(req, res);
+        return res.status(resultado.status || 200).json(resultado);
+    })
+    .post(async (req, res) => {
+        const resultado = await createCategoria(req, res);
+        return res.status(resultado.status || 201).json(resultado);
+    });
+
+servidor.route("/categories/:id_categoria")
+    //.all(verificarToken)
+    .put(async (req, res) => {
+        const resultado = await updateCategoria(req, res);
+        return res.status(resultado.status || 200).json(resultado);
+    })
+    .delete(async (req, res) => {
+        const resultado = await deleteCategoria(req, res);
+        return res.status(resultado.status || 200).json(resultado);
+    });
+
+// ===================== SINAIS =====================
+servidor.route("/signals")
+    //.all(verificarToken)
+    .get(async (req, res) => {
+        const resultado = await getSinais(req, res);
+        return res.status(resultado.status || 200).json(resultado);
+    })
+    .post(async (req, res) => {
+        const resultado = await createSinal(req, res);
+        return res.status(resultado.status || 201).json(resultado);
+    });
+
+servidor.put("/signals/:id_sinal", verificarToken, async (req, res) => {
+    const resultado = await updateSinal(req, res);
+    return res.status(resultado.status || 200).json(resultado);
+});
+
+// ===================== PERMISSÕES =====================
+servidor.route("/permissions")
+    //.all(verificarToken)
+    .get((req, res) => getPermissoes(req, res))
+    .post((req, res) => createPermissao(req, res));
+
+servidor.route("/permissions/:id_permissao")
+    //.all(verificarToken)
+    .put((req, res) => updatePermissao(req, res))
+    .delete((req, res) => deletePermissao(req, res));
+
+// Relação usuário-permissão
+servidor.route("/permissions/user")
+    //.all(verificarToken)
+    .get((req, res) => getPermissoesUsuarios(req, res))
+    .post((req, res) => createPermissaoUsuario(req, res));
+
+servidor.route("/permissions/user/:id_permissao_usuario")
+    //.all(verificarToken)
+    .put((req, res) => updatePermissaoUsuario(req, res))
+    .delete((req, res) => deletePermissaoUsuario(req, res));
+
+// ===================== INICIAR SERVIDOR =====================
+servidor.listen(PORTA, host, (erro) => {
+    if (erro) console.log(erro);
+    console.log(`Servidor rodando em http://${host}:${PORTA}`);
+});
