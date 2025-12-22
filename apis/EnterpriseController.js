@@ -14,11 +14,11 @@ export async function createInstituicao(req) {
     } = req.body;
 
     const
-      localizacao=
+      localizacao =
       {
-        provincia: provincia_instituicao ,
-        municipio: municipio_instituicao ,
-        bairro: bairro_instituicao 
+        provincia: provincia_instituicao,
+        municipio: municipio_instituicao,
+        bairro: bairro_instituicao
       };
 
     const result = await pool.query(
@@ -39,14 +39,14 @@ export async function createInstituicao(req) {
 
 // Listar instituições
 export async function getInstituicoes() {
- let retorno = null;
+  let retorno = null;
   try {
     const result = await pool.query(
       'select *from vw_empresas;'
     );
     retorno = {
       sucesso: true,
-      usuario: result.rows,
+      instituicoes: result.rows,
       msm: "Empresas Listados"
     };
     return retorno;
@@ -90,7 +90,7 @@ export async function updateInstituicao(req) {
         path_logo = COALESCE($4, path_logo)
        WHERE id_instituicao = $5
        RETURNING *`,
-      [nome_instituicao, email_instituicao, loc, path_logo, id_instituicao]
+      [nome_instituicao, email_instituicao, loc, file, id_instituicao]
     );
 
     if (result.rowCount === 0) {

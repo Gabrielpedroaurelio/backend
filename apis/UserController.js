@@ -6,7 +6,7 @@ const pool = Connection();
 export async function createUsuario(req) {
   let retorno = "sem retorno";
   try {
-    const { nome_completo, email, telefone, senha_hash, id_perfil,path_img } = req.body;
+    const { nome_completo, email, telefone, senha_hash, id_perfil, path_img } = req.body;
 
     // Garante que a senha seja armazenada de forma segura
     const senhaCriptografada = await bcrypt.hash(senha_hash, 10);
@@ -15,13 +15,17 @@ export async function createUsuario(req) {
       `INSERT INTO usuario (nome_completo, email, telefone, senha_hash, id_perfil, status_usuario,path_img)
       VALUES ($1,$2,$3,$4,$5,$6,$7)
       RETURNING *`,
-      [nome_completo, email, telefone, senhaCriptografada, id_perfil, "Activo",path_img]
+      [nome_completo, email, telefone, senhaCriptografada, id_perfil, "Activo", path_img]
     );
- 
+
     retorno = {
-      body_re: req.body,
       sucesso: true,
-      usuario: result.rows[0],
+      usuario: {
+        id_usuario: result.rows[0].id_usuario,
+        nome_completo: result.rows[0].nome_completo,
+        email: result.rows[0].email,
+        id_perfil: result.rows[0].id_perfil
+      },
       msm: "Conta Criada com Sucesso!"
     };
   } catch (erro) {
@@ -68,6 +72,11 @@ export async function updateUsuario(req) {
       descricao,
     } = req.body;
 
+    let finalSenha = senha_hash;
+    if (senha_hash && !senha_hash.startsWith('$2b$')) {
+      finalSenha = await bcrypt.hash(senha_hash, 10);
+    }
+
     const result = await pool.query(
       `UPDATE usuario SET
         nome_completo=$1,
@@ -81,7 +90,7 @@ export async function updateUsuario(req) {
         atualizado_em=NOW()
         WHERE id_usuario=$9
         RETURNING *`,
-      [nome_completo, email, telefone, senha_hash, id_perfil, status_usuario, path_img, descricao, id_usuario]
+      [nome_completo, email, telefone, finalSenha, id_perfil, status_usuario, path_img, descricao, id_usuario]
     );
 
     if (result.rowCount === 0) return { status: 502, sucesso: false, mensagem: "Usuário não encontrado" };

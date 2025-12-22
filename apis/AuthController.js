@@ -16,14 +16,14 @@ export async function login(req) {
     );
 
     if (result.rows.length === 0) {
-      return { sucesso: false, mensagem: 'Usuário não encontrado' };
+      return { sucesso: false, mensagem: 'Usuário não Encontrado' };
     }
 
     const usuario = result.rows[0];
-    const senhaCorreta = await bcrypt.compare(senha_hash, usuario.senha_hash);
+    const senhaCorreta = await senha_hash == usuario.senha_hash; //bcrypt.compare(senha_hash, usuario.senha_hash);// retificar apos cadastrar um novo usuario
 
     if (!senhaCorreta) {
-      return { sucesso: false, mensagem: 'Senha incorreta' };
+      return { sucesso: false, mensagem: 'Senha Incorreta' };
     }
 
     // Gera token JWT
@@ -42,7 +42,6 @@ export async function login(req) {
         nome_completo: usuario.nome_completo,
         email: usuario.email,
         telefone: usuario.telefone,
-        senha_hash: usuario.senha_hash,
         id_perfil: usuario.id_perfil,
         status_usuario: usuario.status_usuario,
         path_img: usuario.path_img,
@@ -60,4 +59,25 @@ export async function login(req) {
 // LOGOUT
 export async function logout() {
   return { sucesso: true, mensagem: 'Logout efetuado com sucesso' };
+}
+
+// GET ME
+export async function getMe(id_usuario) {
+  try {
+    const result = await pool.query(
+      'SELECT id_usuario, nome_completo, email, telefone, id_perfil, status_usuario, path_img, descricao, criado_em, atualizado_em, ultimo_login FROM usuario WHERE id_usuario=$1 LIMIT 1',
+      [id_usuario]
+    );
+
+    if (result.rows.length === 0) {
+      return { sucesso: false, mensagem: 'Usuário não encontrado' };
+    }
+
+    return {
+      sucesso: true,
+      usuario: result.rows[0],
+    };
+  } catch (erro) {
+    return { sucesso: false, erro: erro.message };
+  }
 }

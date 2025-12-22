@@ -5,33 +5,39 @@ import cors from "cors";
 import { createUsuario, getUsuarios, updateUsuario } from './apis/UserController.js';
 import { getPerfil } from "./apis/PerfilController.js";
 import uploadFile from './utils/uploadFile.js';
-import { login as loginController, logout as logoutController } from "./apis/AuthController.js";
+import { login as loginController, logout as logoutController, getMe as getMeController } from "./apis/AuthController.js";
 import jwt from "jsonwebtoken";
 import { createCategoria, getCategorias, updateCategoria, deleteCategoria } from "./apis/CategoryController.js";
-import { createSinal, getSinais, updateSinal } from "./apis/SignalController.js";
+import { createSinal, getSinais, updateSinal, deleteSinal } from "./apis/SignalController.js";
 import { getHistorico as getHistoricoAcao } from "./apis/HistoryController.js";
 import { getHistorico as getHistoricoLogin } from "./apis/HistoryLoginController.js";
 import { createInstituicao, getInstituicoes, updateInstituicao } from "./apis/EnterpriseController.js";
 import { createPermissao, getPermissoes, updatePermissao, deletePermissao } from "./apis/permissaocontroller.js";
 import { createPermissaoUsuario, getPermissoesUsuarios, updatePermissaoUsuario, deletePermissaoUsuario } from "./apis/permissaousercontroller.js";
+import { getDashboardStats } from "./apis/DashboardController.js";
 dotenv.config(); // carrega as variáveis do .env
 
-const host = "127.7.6.4"; // IP do servidor
+const host = "localhost"; // Mudado de 127.7.6.4 para localhost para evitar problemas de rede
 const PORTA = process.env.PORT || 3400;
 
 const servidor = express();
 
 // Middleware para aceitar requisições
 servidor.use(cors({
-    origin: "http://localhost:5173", // domínio do frontend
+    origin: "*", // Permitir todas as origens durante desenvolvimento ou configurar "http://localhost:5173"
     methods: ["GET", "POST", "PUT", "DELETE"],
     credentials: true,
     allowedHeaders: ["Content-Type", "Authorization"]
 }));
 
 servidor.use(express.json()); // permite receber JSON no corpo das requisições
+servidor.use('/uploads', express.static('uploads'));
 
-// ===================== AUTENTICAÇÃO =====================
+// ===================== DASHBOARD =====================
+servidor.get("/dashboard/stats", async (req, res) => {
+    const resultado = await getDashboardStats(req, res);
+    return res.status(resultado.status || 200).json(resultado);
+});
 const SECRET_KEY = process.env.JWT_SECRET || "segredo_super_secreto";
 
 // Middleware para verificar token JWT nas rotas protegidas
@@ -55,10 +61,10 @@ function verificarToken(req, res, next) {
     } catch (erro) {
         return res.status(401).json({ sucesso: false, mensagem: "Token expirado ou inválido" });
     }
-} 
+}
 
 // Rota de login
-servidor.post("/auth/login" , async (req, res) => {
+servidor.post("/auth/login", async (req, res) => {
     try {
         const resultado = await loginController(req);
         if (!resultado.sucesso) {
@@ -82,16 +88,24 @@ servidor.post("/auth/logout", async (req, res) => {
     }
 });
 
-// =====================  PERFIL =====================
-
-// Rota POST de upload
-// FUNCAO PARA UPLOAD DE ARQUIVOS IMAGENS 
+// Rota para buscar dados do usuário logado
+servidor.get("/auth/me", verificarToken, async (req, res) => {
+    try {
+        const resultado = await getMeController(req.usuario.id_usuario);
+        if (!resultado.sucesso) {
+            return res.status(404).json(resultado);
+        }
+        return res.json(resultado);
+    } catch (erro) {
+        console.error(erro);
+        return res.status(500).json({ sucesso: false, erro: erro.message });
+    }
+});
 
 servidor.post("/upload", async (req, res) => {
     try {
-        // Chama a função genérica de upload
-        const resultado = await uploadFile(req, "file", "../site/src/assets/uploads/images/");
-        res.json(resultado); // retorna {sucesso, filename, path} para o frontend
+        const resultado = await uploadFile(req, "file", "./uploads/images/");
+        res.json(resultado);
     } catch (erro) {
         res.status(500).json({ sucesso: false, erro: erro.message });
     }
@@ -104,7 +118,7 @@ servidor.route("/perfil")
     .get(async (req, res) => {
         try {
             const perfis = await getPerfil();
-            res.json({ mensagem: "Listar os perfis", datas:perfis,sucesso:true });
+            res.json({ mensagem: "Listar os perfis", datas: perfis, sucesso: true });
         } catch (err) {
             console.error(err);
             res.status(500).json({ sucesso: false, erro: err.message });
@@ -153,10 +167,10 @@ servidor.put("/user/:id_usuario", /*verificarToken*/ async (req, res) => {
 servidor.delete("/user/:id_usuario", /*verificarToken,*/ async (req, res) => {
     try {
         return res.status(405).json({ sucesso: false, mensagem: "Remoção de usuário não permitida" });
-        } catch (erro) {
+    } catch (erro) {
         return res.status(500).json({ sucesso: false, erro: erro.message });
-        }
-    });
+    }
+});
 
 // ===================== EMPRESA (INSTITUIÇÃO) =====================
 servidor.route("/enterprise")
@@ -232,10 +246,16 @@ servidor.route("/signals")
         return res.status(resultado.status || 201).json(resultado);
     });
 
-servidor.put("/signals/:id_sinal", verificarToken, async (req, res) => {
-    const resultado = await updateSinal(req, res);
-    return res.status(resultado.status || 200).json(resultado);
-});
+servidor.route("/signals/:id_sinal")
+    //.all(verificarToken)
+    .put(async (req, res) => {
+        const resultado = await updateSinal(req, res);
+        return res.status(resultado.status || 200).json(resultado);
+    })
+    .delete(async (req, res) => {
+        const resultado = await deleteSinal(req, res);
+        return res.status(resultado.status || 200).json(resultado);
+    });
 
 // ===================== PERMISSÕES =====================
 servidor.route("/permissions")

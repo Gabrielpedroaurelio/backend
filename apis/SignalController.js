@@ -26,10 +26,10 @@ export async function createSinal(req, res) {
     return {
       sucesso: true,
       sinal: result.rows[0],
-      status:201
+      status: 201
     };
   } catch (erro) {
-return { sucesso: false, erro: erro.message,status:500 };
+    return { sucesso: false, erro: erro.message, status: 500 };
   }
 }
 
@@ -46,10 +46,10 @@ export async function getSinais(req, res) {
     return {
       sucesso: true,
       sinais: result.rows,
-      status:200
+      status: 200
     }
   } catch (erro) {
-    return { sucesso: false, erro: erro.message, status:500 }
+    return { sucesso: false, erro: erro.message, status: 500 }
   }
 }
 
@@ -86,15 +86,14 @@ export async function updateSinal(req, res) {
     );
 
     if (result.rowCount === 0) {
-   return { sucesso: false, mensagem: "Sinal não encontrado", staus:404 };
+      return { sucesso: false, mensagem: "Sinal não encontrado", status: 404 };
     }
 
-    return { sucesso: true, sinal: result.rows[0] , status:200};
+    return { sucesso: true, sinal: result.rows[0], status: 200 };
   } catch (erro) {
-    return { sucesso: false, erro: erro.message,status:500, };
+    return { sucesso: false, erro: erro.message, status: 500, };
   }
 }
-/*
 // Deletar sinal
 export async function deleteSinal(req, res) {
   try {
@@ -106,12 +105,11 @@ export async function deleteSinal(req, res) {
     );
 
     if (result.rowCount === 0) {
-      return res.status(404).json({ sucesso: false, mensagem: "Sinal não encontrado" });
+      return { sucesso: false, mensagem: "Sinal não encontrado", status: 404 };
     }
 
-    res.status(200).json({ sucesso: true, mensagem: "Sinal deletado com sucesso" });
+    return { sucesso: true, mensagem: "Sinal deletado com sucesso", status: 200 };
   } catch (erro) {
-    res.status(500).json({ sucesso: false, erro: erro.message });
+    return { sucesso: false, erro: erro.message, status: 500 };
   }
 }
-*/
